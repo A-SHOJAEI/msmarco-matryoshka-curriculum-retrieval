@@ -1,0 +1,96 @@
+project:
+  name: msmarco-matryoshka-curriculum-retrieval
+  seed: 1337
+  deterministic: true
+
+paths:
+  raw_data_dir: H:/msmarco_data/raw
+  processed_data_dir: H:/msmarco_data/processed
+  artifacts_dir: artifacts
+
+data:
+  source: msmarco
+  mock:
+    corpus_size: 320
+    train_size: 1200
+    dev_queries: 64
+  msmarco:
+    urls:
+      - https://msmarco.z22.web.core.windows.net/msmarcoranking/collectionandqueries.tar.gz
+      - https://msmarco.z22.web.core.windows.net/msmarcoranking/triples.train.small.tar.gz
+      - https://msmarco.z22.web.core.windows.net/msmarcoranking/top1000.dev.tar.gz
+      - https://msmarco.z22.web.core.windows.net/msmarcoranking/qrels.dev.tsv
+    checksums: {}
+    deterministic_subset_size: 10000000
+
+training:
+  device: auto
+  epochs: 4
+  batch_size: 64
+  grad_accum_steps: 1
+  lr: 2.0e-5
+  weight_decay: 0.01
+  amp: true
+  max_query_len: 32
+  max_passage_len: 180
+  max_train_examples: 10000000
+  temperature: 0.05
+  inbatch_weight: 0.7
+  embedding_dim: 768
+  matryoshka_dims: [128, 256, 768]
+  hard_negative_refresh_epoch: 1
+  hard_negative_refresh_every: 1
+  hard_negative_top_k: 20
+  hard_negative_mining_subset: 200000
+  eval_batch_size: 256
+  encoder:
+    type: transformer
+    model_name: microsoft/deberta-v3-base
+
+evaluation:
+  top_k: 1000
+  bootstrap_samples: 1000
+  bm25_mode: pyserini
+  pyserini:
+    threads: 24
+    k1: 0.82
+    b: 0.68
+    index_dir: artifacts/bm25_pyserini_index
+  faiss:
+    ivf_nlist: 4096
+    pq_m: 32
+    pq_bits: 8
+    nprobe: 32
+
+experiments:
+  - name: bm25_pyserini
+    type: bm25
+    description: BM25 baseline via Pyserini on full MS MARCO passage collection.
+
+  - name: vanilla_dpr_baseline
+    type: dense
+    description: Vanilla DPR-style bi-encoder baseline with fixed 768-d embedding and no curriculum.
+    use_curriculum: false
+    use_matryoshka: false
+    embedding_dims: [768]
+
+  - name: proposed_curriculum_matryoshka
+    type: dense
+    description: Proposed model with staged hard-negative curriculum and Matryoshka objective.
+    use_curriculum: true
+    use_matryoshka: true
+    embedding_dims: [128, 256, 768]
+
+  - name: ablation_no_curriculum
+    type: dense
+    description: Ablation removing curriculum; uses only BM25 negatives across all epochs.
+    use_curriculum: false
+    use_matryoshka: true
+    embedding_dims: [128, 256, 768]
+
+  - name: ablation_no_matryoshka
+    type: dense
+    description: Ablation removing Matryoshka loss; trains only 768-d head.
+    use_curriculum: true
+    use_matryoshka: false
+    embedding_dims: [768]

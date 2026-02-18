@@ -1,0 +1,2 @@
+-r requirements.txt
+pyserini>=0.44.0

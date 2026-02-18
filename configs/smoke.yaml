@@ -1,0 +1,86 @@
+project:
+  name: msmarco-matryoshka-curriculum-retrieval
+  seed: 1337
+  deterministic: true
+
+paths:
+  raw_data_dir: data/raw
+  processed_data_dir: data/processed
+  artifacts_dir: artifacts
+
+data:
+  source: mock
+  mock:
+    corpus_size: 320
+    train_size: 1200
+    dev_queries: 64
+  msmarco:
+    urls: []
+
+training:
+  device: auto
+  epochs: 1
+  batch_size: 32
+  grad_accum_steps: 1
+  lr: 0.001
+  weight_decay: 0.0
+  amp: false
+  max_query_len: 32
+  max_passage_len: 96
+  max_train_examples: 1200
+  temperature: 0.07
+  inbatch_weight: 0.7
+  embedding_dim: 768
+  matryoshka_dims: [128, 256, 768]
+  hard_negative_refresh_epoch: 0
+  hard_negative_refresh_every: 1
+  hard_negative_top_k: 10
+  hard_negative_mining_subset: 1200
+  eval_batch_size: 256
+  encoder:
+    type: hash
+    hash_vocab_size: 50000
+    hash_embed_dim: 256
+
+evaluation:
+  top_k: 200
+  bootstrap_samples: 400
+  bm25_mode: candidate_file
+  faiss:
+    ivf_nlist: 32
+    pq_m: 8
+    pq_bits: 8
+    nprobe: 8
+
+experiments:
+  - name: bm25_pyserini
+    type: bm25
+    description: BM25 baseline approximated by pre-computed candidate file.
+
+  - name: vanilla_dpr_baseline
+    type: dense
+    description: Vanilla DPR-style bi-encoder baseline with fixed 768-d embedding and no curriculum.
+    use_curriculum: false
+    use_matryoshka: false
+    embedding_dims: [768]
+
+  - name: proposed_curriculum_matryoshka
+    type: dense
+    description: Proposed model with staged hard-negative curriculum and Matryoshka objective.
+    use_curriculum: true
+    use_matryoshka: true
+    embedding_dims: [128, 256, 768]
+
+  - name: ablation_no_curriculum
+    type: dense
+    description: Ablation removing curriculum; uses only BM25 negatives across all epochs.
+    use_curriculum: false
+    use_matryoshka: true
+    embedding_dims: [128, 256, 768]
+
+  - name: ablation_no_matryoshka
+    type: dense
+    description: Ablation removing Matryoshka loss; trains only 768-d head.
+    use_curriculum: true
+    use_matryoshka: false
+    embedding_dims: [768]
